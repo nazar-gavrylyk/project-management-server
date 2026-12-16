@@ -1,73 +1,97 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="200" alt="Nest Logo" /></a>
-</p>
+# Project Management Server
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend API for a project-management application: users, projects,
+project members, tasks and sub-tasks, invitations/notifications,
+per-project statistics, image uploads, and password recovery by email.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://coveralls.io/github/nestjs/nest?branch=master" target="_blank"><img src="https://coveralls.io/repos/github/nestjs/nest/badge.svg?branch=master#9" alt="Coverage" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Built with [NestJS](https://nestjs.com/), [Prisma](https://www.prisma.io/)
+and PostgreSQL. The API is served on port **4200** under the `/api`
+prefix, and uploaded images are served from `/uploads`.
 
-## Description
+## Getting started
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Installation
+Requirements: Node.js, Yarn, and a PostgreSQL database.
 
 ```bash
-$ yarn install
+yarn install
+cp .env.example .env   # then fill in real values
+yarn prisma generate
+yarn prisma migrate deploy   # or: yarn prisma migrate dev
+yarn start:dev
 ```
 
-## Running the app
+The server expects an `uploads/` directory in the project root for
+uploaded images (it is kept in git with a `.gitkeep` file; the images
+themselves are not committed).
 
-```bash
-# development
-$ yarn run start
+## Environment variables
 
-# watch mode
-$ yarn run start:dev
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | yes | PostgreSQL connection string used by Prisma |
+| `JWT_SECRET` | yes | Secret used to sign access and refresh tokens |
+| `RECOVER_PASSWORD_TOKEN` | yes | Secret used to sign password-recovery tokens |
+| `USER_EMAIL_SENDER` | for email | Gmail address that sends password-recovery mail |
+| `CLIENT_ID` | for email | Google OAuth2 client id for Gmail |
+| `CLIENT_SECRET` | for email | Google OAuth2 client secret for Gmail |
+| `REFRESH_TOKEN` | for email | Google OAuth2 refresh token for Gmail |
+| `FRONTEND_URL` | no | Frontend origin used in password-recovery links (defaults to `http://localhost:3000`) |
 
-# production mode
-$ yarn run start:prod
-```
+See `.env.example` for a template. Never commit a real `.env`.
 
-## Test
+## Scripts
 
-```bash
-# unit tests
-$ yarn run test
+| Command | Purpose |
+| --- | --- |
+| `yarn start:dev` | Run in watch mode |
+| `yarn build` | Compile to `dist/` |
+| `yarn start:prod` | Run the compiled build |
+| `yarn test` | Unit tests (Jest) |
+| `yarn test:e2e` | End-to-end tests (needs a test database) |
+| `yarn lint` | ESLint with autofix |
 
-# e2e tests
-$ yarn run test:e2e
+## API overview
 
-# test coverage
-$ yarn run test:cov
-```
+All routes are under `/api`. Routes marked 🔒 require an
+`Authorization: Bearer <accessToken>` header; login and registration
+also set the refresh token as an httpOnly cookie.
 
-## Support
+### Auth
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `POST /api/auth/login/access-token` — exchange the refresh cookie for new tokens
+- `POST /api/auth/logout`
 
-## Stay in touch
+### User
 
-- Author - [Kamil Myśliwiec](https://kamilmysliwiec.com)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+- 🔒 `GET /api/user` — current profile
+- 🔒 `PUT /api/user` — update profile
+- `PUT /api/user/password` — set a new password with a recovery token
+- 🔒 `DELETE /api/user`
+- 🔒 `POST /api/user/search` — search users by email
+- `POST /api/user/get-by-email` — request a password-recovery email
+- `POST /api/user/verify-token/:token` — verify a recovery token
 
-## License
+### Projects, tasks and sub-tasks
 
-Nest is [MIT licensed](LICENSE).
+- 🔒 `GET /api/project/all`, `GET /api/project/get-one/:id`
+- 🔒 `POST /api/project/create`, `PUT /api/project/update`, `DELETE /api/project/delete/:id`
+- 🔒 `GET /api/tasks/all/:projectId`, `GET /api/tasks/get-one/:projectId/:id`
+- 🔒 `POST /api/tasks/:projectId`, `PUT /api/tasks/update`, `DELETE /api/tasks/:projectId/:id`
+- 🔒 `GET /api/sub-task/all/:taskId`
+- 🔒 `POST /api/sub-task/create/:taskId`, `PUT /api/sub-task/update`, `DELETE /api/sub-task/delete/:taskId/:id`
+
+### Notifications, statistics and files
+
+- 🔒 `GET /api/notifications/my`, `POST /api/notifications/see`
+- 🔒 `POST /api/notifications/invitation`, `POST /api/notifications/reject`, `DELETE /api/notifications/delete/:id`
+- 🔒 `GET /api/statistics/all`, `GET /api/statistics/:projectId`
+- 🔒 `POST /api/files/upload` (multipart field `image`), `DELETE /api/files/delete`
+
+## Notes
+
+- CORS currently allows `http://localhost:3000` with credentials, and
+  the refresh cookie is scoped to `localhost`; adjust both in
+  `src/main.ts` / `src/auth/auth.service.ts` before deploying.
+- The Prisma schema and migrations live in `prisma/`.
