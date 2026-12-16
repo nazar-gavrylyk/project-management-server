@@ -18,14 +18,19 @@ export class NodemailerService {
     const { recoverPasswordToken } = await this.createRecoverPasswordToken(
       data.email,
     );
-    const lang: TypeLanguages = await req.cookies['NEXT_LOCALE'];
-    const url = `http://localhost:3000/${lang}/recover/${recoverPasswordToken}`;
+    const lang: TypeLanguages =
+      req.cookies?.['NEXT_LOCALE'] === 'ua' ? 'ua' : 'en';
+    const frontendUrl = (
+      this.configService.get<string>('FRONTEND_URL') ??
+      'http://localhost:3000'
+    ).replace(/\/$/, '');
+    const url = `${frontendUrl}/${lang}/recover/${recoverPasswordToken}`;
 
     await this.mailerService
       .sendMail({
         to: data.email,
         from: await this.configService.get('USER_EMAIL_SENDER'),
-        subject: `${lang === 'en' ? 'Rest password' : 'Змініть пароль'}`,
+        subject: `${lang === 'en' ? 'Reset password' : 'Змініть пароль'}`,
         text: `${lang === 'en' ? 'Your url' : 'Ваше посилання'}`,
         html: `
         <div
