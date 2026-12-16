@@ -3,25 +3,20 @@ import {
   Get,
   Post,
   Body,
-  Patch,
-  Param,
+  Put,
   Delete,
   UsePipes,
   ValidationPipe,
   HttpCode,
-  Put,
-  UseInterceptors,
-  UploadedFile,
   Res,
   BadRequestException,
   Req,
+  Param,
 } from '@nestjs/common';
 import { UserService } from './user.service';
-import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { Auth } from 'src/auth/decorators/auth.decorator';
 import { CurrentUser } from 'src/auth/decorators/user.decorator';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { Request, Response } from 'express';
 import { UpdatePasswordDto } from './dto/update-password.dto';
 
@@ -35,7 +30,7 @@ export class UserController {
     return this.userService.getProfile(id);
   }
 
-  @UsePipes(new ValidationPipe())
+  @UsePipes(new ValidationPipe({ whitelist: true }))
   @HttpCode(200)
   @Put()
   @Auth()
@@ -47,7 +42,7 @@ export class UserController {
   }
 
   @Put('password')
-  @UsePipes(new ValidationPipe())
+  @UsePipes(new ValidationPipe({ whitelist: true }))
   async updatePassword(
     @Body() dto: UpdatePasswordDto,
     @Res({ passthrough: true }) res: Response,
@@ -70,11 +65,17 @@ export class UserController {
     @Body() data: { email: string },
     @CurrentUser('id') userId: string,
   ) {
+    if (typeof data?.email !== 'string') {
+      throw new BadRequestException('Email is required');
+    }
     return await this.userService.searchByEmail(data.email, userId);
   }
 
   @Post('/get-by-email')
   async getByEmail(@Body() data: { email: string }, @Req() req: Request) {
+    if (typeof data?.email !== 'string' || !data.email.trim()) {
+      throw new BadRequestException('Email is required');
+    }
     return await this.userService.getByEmailForPasswordRecover(data.email, req);
   }
 

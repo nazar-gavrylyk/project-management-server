@@ -1,22 +1,20 @@
 import {
   BadRequestException,
   Injectable,
-  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { CreateAuthDto } from './dto/create-auth.dto';
-import { UpdateAuthDto } from './dto/update-auth.dto';
 import { JwtService } from '@nestjs/jwt';
 import { UserService } from 'src/user/user.service';
 import { verify } from 'argon2';
 import { CreateUserDto } from 'src/user/dto/create-user.dto';
-import { Response, response } from 'express';
-import { format } from 'date-fns';
+import { Response } from 'express';
 import { REFRESH_TOKEN_NAME } from 'src/constants/tokens.constants';
 
 @Injectable()
 export class AuthService {
-  EXPIRE_DAY_REFRESH_TOKEN = 1;
+  // Must match the refresh token lifetime issued in issueTokens().
+  EXPIRE_DAY_REFRESH_TOKEN = 7;
 
   constructor(
     private jwt: JwtService,
@@ -49,9 +47,20 @@ export class AuthService {
   }
 
   async getNewTokens(refreshToken: string) {
-    const result = await this.jwt.verifyAsync(refreshToken);
+    let result: { id: string; type?: string };
 
-    if (!result) throw new UnauthorizedException('Invalid refresh token');
+    try {
+      result = await this.jwt.verifyAsync(refreshToken);
+    } catch {
+      // verifyAsync throws on invalid/expired tokens instead of
+      // returning a falsy value, so translate that to a 401.
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    // Access tokens must not be usable as refresh tokens.
+    if (!result || result.type !== 'refresh') {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
 
     const { password, ...user } = await this.userService.getById(result.id);
 
@@ -64,15 +73,19 @@ export class AuthService {
   }
 
   private issueTokens(userId: string) {
-    const data = { id: userId };
+    const accessToken = this.jwt.sign(
+      { id: userId, type: 'access' },
+      {
+        expiresIn: '1d',
+      },
+    );
 
-    const accessToken = this.jwt.sign(data, {
-      expiresIn: '1d',
-    });
-
-    const refreshToken = this.jwt.sign(data, {
-      expiresIn: '7d',
-    });
+    const refreshToken = this.jwt.sign(
+      { id: userId, type: 'refresh' },
+      {
+        expiresIn: '7d',
+      },
+    );
 
     return { accessToken, refreshToken };
   }
@@ -80,8 +93,10 @@ export class AuthService {
   private async validate(dto: CreateAuthDto) {
     const user = await this.userService.getByEmail(dto.email);
 
+    // Use the same error for unknown emails and wrong passwords so the
+    // endpoint does not reveal which emails are registered.
     if (!user) {
-      throw new NotFoundException(`Invalid email or password`);
+      throw new UnauthorizedException(`Invalid email or password`);
     }
 
     const isValid = await verify(user.password, dto.password);

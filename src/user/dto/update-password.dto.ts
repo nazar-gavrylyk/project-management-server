@@ -1,8 +1,13 @@
-import { PartialType } from '@nestjs/mapped-types';
-import { CreateUserDto } from './create-user.dto';
-import { IsString } from 'class-validator';
+import { IsString, MinLength } from 'class-validator';
 
-export class UpdatePasswordDto extends PartialType(CreateUserDto) {
+// Previously this extended PartialType(CreateUserDto), which made
+// `password` optional, so a reset request without a password passed
+// validation and then failed inside argon2.
+export class UpdatePasswordDto {
   @IsString()
   token: string;
+
+  @IsString()
+  @MinLength(6, { message: 'Password must contains at least 6 characters' })
+  password: string;
 }

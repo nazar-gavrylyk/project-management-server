@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -9,7 +14,6 @@ import { NodemailerService } from 'src/nodemailer/nodemailer.service';
 import { UpdatePasswordDto } from './dto/update-password.dto';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { apigateway } from 'googleapis/build/src/apis/apigateway';
 
 @Injectable()
 export class UserService {
@@ -50,8 +54,10 @@ export class UserService {
       );
     }
 
+    // Always report success so this endpoint cannot be used to check
+    // which emails are registered.
     return {
-      success: !!user,
+      success: true,
     };
   }
 
@@ -77,14 +83,21 @@ export class UserService {
   }
 
   async update(id: string, dto: UpdateUserDto) {
-    let data = dto;
+    // Build the update from an explicit allowlist instead of spreading
+    // the DTO, so extra fields in the request body (id, createdAt, ...)
+    // cannot be mass-assigned onto the user record.
+    const data: {
+      fullName?: string;
+      email?: string;
+      imgLink?: string;
+      password?: string;
+    } = {};
 
-    if (dto.password) {
-      data = {
-        ...dto,
-        password: await hash(dto.password),
-      };
-    }
+    if (dto.fullName !== undefined) data.fullName = dto.fullName;
+    if (dto.email !== undefined) data.email = dto.email;
+    if (dto.imgLink !== undefined) data.imgLink = dto.imgLink;
+    if (dto.password) data.password = await hash(dto.password);
+
     const user = await this.prisma.user.update({
       where: {
         id,
@@ -103,31 +116,32 @@ export class UserService {
   async delete(id: string, res: Response) {
     const user = await this.getById(id);
     await this.removeRefreshTokenFromResponse(res);
-    return this.prisma.user.delete({
+    await this.prisma.user.delete({
       where: {
         id: user.id,
       },
     });
+
+    // Do not return the deleted record: it contains the password hash.
+    return { message: 'Successfully deleted' };
   }
 
   async searchByEmail(email: string, currentUserId: string) {
-    if (!email.trim()) {
+    if (!email?.trim()) {
       return [];
     }
 
     const users = await this.prisma.user.findMany({
       where: {
         email: {
-          contains: email.toLowerCase(),
+          // Stored emails keep their original case, so a case-sensitive
+          // `contains` on a lowercased query misses mixed-case emails.
+          contains: email.trim(),
+          mode: 'insensitive',
         },
-
-        OR: [
-          {
-            id: {
-              not: currentUserId,
-            },
-          },
-        ],
+        id: {
+          not: currentUserId,
+        },
       },
       select: {
         fullName: true,
@@ -135,6 +149,7 @@ export class UserService {
         imgLink: true,
         id: true,
       },
+      take: 20,
     });
 
     return users;
@@ -143,9 +158,11 @@ export class UserService {
   async updatePassword(dto: UpdatePasswordDto, res: Response) {
     const { token, password } = dto;
 
-    const tokenData = await this.jwt.verify(token, {
-      secret: await this.configService.get('RECOVER_PASSWORD_TOKEN'),
-    });
+    if (!password) {
+      throw new BadRequestException('Password is required');
+    }
+
+    const tokenData = await this.verifyRecoverToken(token);
 
     const updated = await this.prisma.user.update({
       where: {
@@ -154,17 +171,32 @@ export class UserService {
       data: {
         password: await hash(password),
       },
+      // Never return the password hash to the client.
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        imgLink: true,
+      },
     });
 
     return updated;
   }
 
   async verifyToken(token: string) {
-    const tokenData = await this.jwt.verify(token, {
-      secret: await this.configService.get('RECOVER_PASSWORD_TOKEN'),
-    });
+    return this.verifyRecoverToken(token);
+  }
 
-    return tokenData;
+  private async verifyRecoverToken(token: string) {
+    try {
+      return await this.jwt.verifyAsync(token, {
+        secret: this.configService.get('RECOVER_PASSWORD_TOKEN'),
+      });
+    } catch {
+      // jwt verification throws on invalid/expired tokens; surface
+      // that as a 401 instead of an unhandled 500.
+      throw new UnauthorizedException('Invalid or expired token');
+    }
   }
 
   removeRefreshTokenFromResponse(res: Response) {

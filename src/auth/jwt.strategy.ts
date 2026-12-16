@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
@@ -12,12 +12,21 @@ export class JWTStrategy extends PassportStrategy(Strategy) {
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-      ignoreExpiration: true,
+      // Expired access tokens must be rejected; previously this was
+      // `ignoreExpiration: true`, so access tokens never expired.
+      ignoreExpiration: false,
       secretOrKey: configService.get('JWT_SECRET'),
     });
   }
 
-  async validate({ id }: { id: string }) {
-    return this.userService.getById(id);
+  async validate({ id, type }: { id: string; type?: string }) {
+    // Refresh tokens are only for the refresh endpoint and must not be
+    // accepted as bearer access tokens.
+    if (type !== 'access') {
+      throw new UnauthorizedException('Invalid access token');
+    }
+
+    const { password, ...user } = await this.userService.getById(id);
+    return user;
   }
 }
