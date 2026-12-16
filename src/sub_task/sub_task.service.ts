@@ -7,7 +7,28 @@ import { PrismaService } from 'src/prisma/prisma.service';
 export class SubTaskService {
   constructor(private prisma: PrismaService) {}
 
-  async getOneById(taskId: string, id: string) {
+  // Sub-tasks are only reachable through a task in a project the caller
+  // owns or is a member of. Previously any authenticated user could
+  // access any sub-task by id.
+  private async assertTaskAccess(userId: string, taskId: string) {
+    const task = await this.prisma.task.findFirst({
+      where: {
+        id: taskId,
+        project: {
+          OR: [{ userId }, { members: { some: { userId } } }],
+        },
+      },
+      select: { id: true },
+    });
+
+    if (!task) {
+      throw new NotFoundException('Task not found');
+    }
+  }
+
+  async getOneById(userId: string, taskId: string, id: string) {
+    await this.assertTaskAccess(userId, taskId);
+
     const subTask = await this.prisma.subTask.findUnique({
       where: {
         id,
@@ -22,7 +43,9 @@ export class SubTaskService {
     return subTask;
   }
 
-  async getAll(taskId: string) {
+  async getAll(userId: string, taskId: string) {
+    await this.assertTaskAccess(userId, taskId);
+
     const subtasks = await this.prisma.subTask.findMany({
       where: {
         taskId,
@@ -35,7 +58,9 @@ export class SubTaskService {
     return subtasks;
   }
 
-  async create(taskId: string, dto: CreateSubTaskDto) {
+  async create(userId: string, taskId: string, dto: CreateSubTaskDto) {
+    await this.assertTaskAccess(userId, taskId);
+
     const newSubTask = await this.prisma.subTask.create({
       data: {
         title: dto.title,
@@ -50,8 +75,8 @@ export class SubTaskService {
     return newSubTask;
   }
 
-  async delete(taskId: string, id: string) {
-    const task = await this.getOneById(taskId, id);
+  async delete(userId: string, taskId: string, id: string) {
+    const task = await this.getOneById(userId, taskId, id);
 
     const deleted = await this.prisma.subTask.delete({
       where: {
@@ -63,8 +88,8 @@ export class SubTaskService {
     return { deleted, message: 'Successfully deleted' };
   }
 
-  async update(dto: UpdateSubTaskDto) {
-    const subTask = await this.getOneById(dto.taskId, dto.id);
+  async update(userId: string, dto: UpdateSubTaskDto) {
+    const subTask = await this.getOneById(userId, dto.taskId, dto.id);
 
     const updated = await this.prisma.subTask.update({
       where: {
@@ -73,7 +98,7 @@ export class SubTaskService {
       },
       data: {
         title: dto.title || subTask.title,
-        isCompleted: dto.isCompleted,
+        isCompleted: dto.isCompleted ?? subTask.isCompleted,
       },
     });
     return updated;

@@ -3,7 +3,6 @@ import {
   Get,
   Post,
   Body,
-  Patch,
   Param,
   Delete,
   UsePipes,
@@ -11,7 +10,6 @@ import {
 } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
-import { UpdateNotificationDto } from './dto/update-notification.dto';
 import { Auth } from 'src/auth/decorators/auth.decorator';
 import { CurrentUser } from 'src/auth/decorators/user.decorator';
 import { RejectNotificationDto } from './dto/reject-notification.dto';
@@ -25,6 +23,7 @@ export class NotificationsController {
   async getAll(@CurrentUser('id') id: string) {
     return await this.notificationsService.getAll(id);
   }
+
   @Post('/see')
   @Auth()
   async see(@CurrentUser('id') id: string) {
@@ -33,7 +32,7 @@ export class NotificationsController {
 
   @Post('/invitation')
   @Auth()
-  @UsePipes(new ValidationPipe())
+  @UsePipes(new ValidationPipe({ whitelist: true }))
   async createInvitation(
     @Body() dto: CreateNotificationDto,
     @CurrentUser('id') id: string,
@@ -49,8 +48,11 @@ export class NotificationsController {
 
   @Auth()
   @Post('/reject')
-  @UsePipes(new ValidationPipe())
-  async rejectInvitation(@Body() dto: RejectNotificationDto) {
-    return await this.notificationsService.rejectInvitation(dto);
+  @UsePipes(new ValidationPipe({ whitelist: true }))
+  async rejectInvitation(
+    @Body() dto: RejectNotificationDto,
+    @CurrentUser('id') userId: string,
+  ) {
+    return await this.notificationsService.rejectInvitation(dto, userId);
   }
 }

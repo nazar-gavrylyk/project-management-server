@@ -3,17 +3,16 @@ import {
   Get,
   Post,
   Body,
-  Patch,
   Param,
   Delete,
   Put,
   UsePipes,
   ValidationPipe,
-  Query,
 } from '@nestjs/common';
 import { TasksService } from './tasks.service';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { Auth } from 'src/auth/decorators/auth.decorator';
+import { CurrentUser } from 'src/auth/decorators/user.decorator';
 
 @Controller('tasks')
 export class TasksController {
@@ -21,34 +20,49 @@ export class TasksController {
 
   @Get('/all/:projectId')
   @Auth()
-  async getAll(@Param('projectId') projectId: string) {
-    return await this.tasksService.getAll(projectId);
+  async getAll(
+    @CurrentUser('id') userId: string,
+    @Param('projectId') projectId: string,
+  ) {
+    return await this.tasksService.getAll(userId, projectId);
   }
 
   @Get('/get-one/:projectId/:id')
   @Auth()
   async getOneById(
+    @CurrentUser('id') userId: string,
     @Param('projectId') projectId: string,
     @Param('id') id: string,
   ) {
-    return await this.tasksService.getOneById(projectId, id);
+    return await this.tasksService.getOneById(userId, projectId, id);
   }
 
   @Post('/:projectId')
   @Auth()
-  async create(@Param('projectId') projectId: string) {
-    return await this.tasksService.create(projectId);
+  async create(
+    @CurrentUser('id') userId: string,
+    @Param('projectId') projectId: string,
+  ) {
+    return await this.tasksService.create(userId, projectId);
   }
+
   @Delete('/:projectId/:id')
   @Auth()
-  async delete(@Param('projectId') projectId: string, @Param('id') id: string) {
-    return await this.tasksService.delete(projectId, id);
+  async delete(
+    @CurrentUser('id') userId: string,
+    @Param('projectId') projectId: string,
+    @Param('id') id: string,
+  ) {
+    return await this.tasksService.delete(userId, projectId, id);
   }
 
   @Put('/update')
   @Auth()
-  @UsePipes(new ValidationPipe())
-  async update(@Body() dto: UpdateTaskDto) {
-    return await this.tasksService.update(dto);
+  @UsePipes(new ValidationPipe({ whitelist: true }))
+  async update(
+    @CurrentUser('id') userId: string,
+    @Body() dto: UpdateTaskDto,
+  ) {
+    return await this.tasksService.update(userId, dto);
   }
 }
