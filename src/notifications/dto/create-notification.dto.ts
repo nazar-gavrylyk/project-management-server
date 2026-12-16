@@ -1,10 +1,11 @@
-import { IsOptional, IsString, MinLength } from 'class-validator';
+import { IsEnum, IsOptional, IsString } from 'class-validator';
 import { EnumNotificationType } from '@prisma/client';
 
 export class CreateNotificationDto {
   @IsString()
   content: string;
 
+  @IsEnum(EnumNotificationType)
   @IsOptional()
   type?: EnumNotificationType;
 

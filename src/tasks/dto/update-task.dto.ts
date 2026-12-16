@@ -1,7 +1,7 @@
-import { PartialType } from '@nestjs/mapped-types';
 import { EnumTaskPriority, EnumTaskStatus } from '@prisma/client';
 import {
   IsBoolean,
+  IsEnum,
   IsOptional,
   IsString,
   MaxLength,
@@ -21,11 +21,13 @@ export class UpdateTaskDto {
   @IsOptional()
   title?: string;
 
-  @IsString()
+  // Validate against the enums so an invalid value is a 400 instead of
+  // reaching Prisma and failing as a 500.
+  @IsEnum(EnumTaskPriority)
   @IsOptional()
   priority?: EnumTaskPriority;
 
-  @IsString()
+  @IsEnum(EnumTaskStatus)
   @IsOptional()
   status?: EnumTaskStatus;
 

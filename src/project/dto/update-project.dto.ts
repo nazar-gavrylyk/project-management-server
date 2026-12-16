@@ -1,10 +1,10 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { CreateProjectDto } from './create-project.dto';
 import {
+  IsNotEmpty,
   IsOptional,
   IsString,
   MaxLength,
-  MinDate,
   MinLength,
 } from 'class-validator';
 
@@ -23,5 +23,9 @@ export class UpdateProjectDto extends PartialType(CreateProjectDto) {
   @IsOptional()
   end?: string;
 
+  // `id` previously had no validation decorators, so a missing or
+  // non-string id passed validation and failed later as a 500.
+  @IsString()
+  @IsNotEmpty()
   id: string;
 }
