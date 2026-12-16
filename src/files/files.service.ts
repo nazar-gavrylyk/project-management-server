@@ -1,10 +1,18 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { unlink } from 'node:fs';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { unlink } from 'node:fs/promises';
+import { basename, join, resolve, sep } from 'node:path';
 
 @Injectable()
 export class FilesService {
   async uploadImage(image: Express.Multer.File) {
+    if (!image) {
+      throw new BadRequestException('Image file is required');
+    }
+
     const {
       buffer,
       destination,
@@ -18,16 +26,38 @@ export class FilesService {
   }
 
   async deleteImage(imageName: string) {
-    const imagePath = `uploads/${imageName}`;
+    if (!imageName || typeof imageName !== 'string') {
+      throw new BadRequestException('Image name is required');
+    }
 
-    unlink(imagePath, (error) => {
-      if (error) {
-        throw new BadRequestException(error);
+    // Only allow deleting a plain file name inside the uploads
+    // directory. Previously `uploads/${imageName}` was passed straight
+    // to unlink, so a name like `../../src/main.ts` could delete
+    // arbitrary files the server process can access.
+    if (basename(imageName) !== imageName) {
+      throw new BadRequestException('Invalid image name');
+    }
+
+    const uploadsDir = resolve('uploads');
+    const imagePath = join(uploadsDir, imageName);
+
+    if (!imagePath.startsWith(uploadsDir + sep)) {
+      throw new BadRequestException('Invalid image name');
+    }
+
+    try {
+      // Await the deletion and report its real outcome instead of
+      // returning success immediately and throwing inside a callback.
+      await unlink(imagePath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        throw new NotFoundException('Image not found');
       }
-    });
+      throw error;
+    }
 
     return {
-      successe: true,
+      success: true,
     };
   }
 }
