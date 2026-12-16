@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { UserService } from './user.service';
 import { UserController } from './user.controller';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { NodemailerModule } from 'src/nodemailer/nodemailer.module';
+import { PrismaService } from '../prisma/prisma.service';
+import { NodemailerModule } from '../nodemailer/nodemailer.module';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule } from '@nestjs/config';
 

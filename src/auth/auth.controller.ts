@@ -17,9 +17,9 @@ import { AuthService } from './auth.service';
 import { CreateAuthDto } from './dto/create-auth.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
 import { Request, Response } from 'express';
-import { CreateUserDto } from 'src/user/dto/create-user.dto';
-import { UserService } from 'src/user/user.service';
-import { REFRESH_TOKEN_NAME } from 'src/constants/tokens.constants';
+import { CreateUserDto } from '../user/dto/create-user.dto';
+import { UserService } from '../user/user.service';
+import { REFRESH_TOKEN_NAME } from '../constants/tokens.constants';
 @Controller('auth')
 export class AuthController {
   constructor(

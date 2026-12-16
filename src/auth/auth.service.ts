@@ -7,12 +7,12 @@ import {
 import { CreateAuthDto } from './dto/create-auth.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
 import { JwtService } from '@nestjs/jwt';
-import { UserService } from 'src/user/user.service';
+import { UserService } from '../user/user.service';
 import { verify } from 'argon2';
-import { CreateUserDto } from 'src/user/dto/create-user.dto';
+import { CreateUserDto } from '../user/dto/create-user.dto';
 import { Response, response } from 'express';
 import { format } from 'date-fns';
-import { REFRESH_TOKEN_NAME } from 'src/constants/tokens.constants';
+import { REFRESH_TOKEN_NAME } from '../constants/tokens.constants';
 
 @Injectable()
 export class AuthService {

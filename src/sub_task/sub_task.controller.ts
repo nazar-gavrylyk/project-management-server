@@ -14,7 +14,7 @@ import {
 import { SubTaskService } from './sub_task.service';
 import { CreateSubTaskDto } from './dto/create-sub_task.dto';
 import { UpdateSubTaskDto } from './dto/update-sub_task.dto';
-import { Auth } from 'src/auth/decorators/auth.decorator';
+import { Auth } from '../auth/decorators/auth.decorator';
 
 @Controller('sub-task')
 export class SubTaskController {

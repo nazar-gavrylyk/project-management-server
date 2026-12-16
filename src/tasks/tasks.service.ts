@@ -1,8 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { UpdateTaskDto } from './dto/update-task.dto';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { StatisticsService } from 'src/statistics/statistics.service';
-import { isDateBefore } from 'src/utils/dateChecker';
+import { PrismaService } from '../prisma/prisma.service';
+import { StatisticsService } from '../statistics/statistics.service';
+import { isDateBefore } from '../utils/dateChecker';
 
 @Injectable()
 export class TasksService {

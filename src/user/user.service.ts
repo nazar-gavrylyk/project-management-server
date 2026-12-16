@@ -1,11 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { PrismaService } from '../prisma/prisma.service';
 import { hash } from 'argon2';
 import { Request, Response } from 'express';
-import { REFRESH_TOKEN_NAME } from 'src/constants/tokens.constants';
-import { NodemailerService } from 'src/nodemailer/nodemailer.service';
+import { REFRESH_TOKEN_NAME } from '../constants/tokens.constants';
+import { NodemailerService } from '../nodemailer/nodemailer.service';
 import { UpdatePasswordDto } from './dto/update-password.dto';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';

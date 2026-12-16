@@ -5,11 +5,11 @@ import {
 } from '@nestjs/common';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { slugify } from 'src/utils/slugGenerator';
-import { StatisticsService } from 'src/statistics/statistics.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { slugify } from '../utils/slugGenerator';
+import { StatisticsService } from '../statistics/statistics.service';
 import { isBefore } from 'date-fns';
-import { isDateBefore } from 'src/utils/dateChecker';
+import { isDateBefore } from '../utils/dateChecker';
 
 @Injectable()
 export class ProjectService {
